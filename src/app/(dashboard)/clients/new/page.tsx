@@ -7,40 +7,51 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRouter } from 'next/navigation';
 import { useState } from "react";
+import { UpgradeModal } from "@/components/ui/upgrade-modal";
+import { CurrencySelect } from "@/components/ui/currency-select";
 
 export default function NewClientPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     const formData = new FormData(e.currentTarget);
-    
+
     const defaultAmountVal = formData.get('defaultAmount') as string;
 
-    await createClient({
-      name: formData.get('name') as string,
-      companyName: formData.get('companyName') as string,
-      contactPerson: formData.get('contactPerson') as string,
-      contactPosition: formData.get('contactPosition') as string,
-      currency: (formData.get('currency') as string) || 'USD',
-      defaultAmount: defaultAmountVal ? parseFloat(defaultAmountVal) : undefined,
-      email: formData.get('email') as string,
-      mobile: formData.get('mobile') as string,
-      address: formData.get('address') as string,
-      fromName: formData.get('fromName') as string,
-      fromRole: formData.get('fromRole') as string,
-    });
-    
-    setLoading(false);
-    router.push('/clients');
+    try {
+      await createClient({
+        name: formData.get('name') as string,
+        companyName: formData.get('companyName') as string,
+        contactPerson: formData.get('contactPerson') as string,
+        contactPosition: formData.get('contactPosition') as string,
+        currency: (formData.get('currency') as string) || 'USD',
+        defaultAmount: defaultAmountVal ? parseFloat(defaultAmountVal) : undefined,
+        email: formData.get('email') as string,
+        mobile: formData.get('mobile') as string,
+        address: formData.get('address') as string,
+        fromName: formData.get('fromName') as string,
+        fromRole: formData.get('fromRole') as string,
+      });
+      router.push('/clients');
+    } catch (err: any) {
+      if (err.message && err.message.includes("FREE_LIMIT_REACHED")) {
+        setShowUpgradeModal(true);
+      } else {
+        console.error(err);
+      }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <h1 className="text-3xl font-bold tracking-tight">New Client</h1>
-      
+
       <Card>
         <CardHeader>
           <CardTitle>Client / Organization Information</CardTitle>
@@ -79,11 +90,11 @@ export default function NewClientPage() {
                 <Input id="mobile" name="mobile" placeholder="+1 234 567 890" />
               </div>
             </div>
-              <div className="grid gap-2">
-                <Label htmlFor="currency">Currency Code</Label>
-                <Input id="currency" name="currency" placeholder="USD" defaultValue="USD" />
-              </div>
-            
+            <div className="grid gap-2">
+              <Label htmlFor="currency">Currency Code</Label>
+              <CurrencySelect name="currency" defaultValue="USD" />
+            </div>
+
             <div className="grid gap-2">
               <Label htmlFor="defaultAmount">Default Contract Amount ($ / Monthly)</Label>
               <Input id="defaultAmount" name="defaultAmount" type="number" step="0.01" placeholder="e.g. 2000.00" />
@@ -114,6 +125,11 @@ export default function NewClientPage() {
           </form>
         </CardContent>
       </Card>
+
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+      />
     </div>
   );
 }

@@ -9,6 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from "react";
 import { getClients } from "@/lib/actions";
+import type { ContractType, InvoiceStatus } from "@/generated/prisma";
+import { UpgradeModal } from "@/components/ui/upgrade-modal";
+import { CurrencySelect } from "@/components/ui/currency-select";
 
 export default function NewInvoicePage() {
   const router = useRouter();
@@ -16,6 +19,7 @@ export default function NewInvoicePage() {
   const [clients, setClients] = useState<any[]>([]);
   const [contractType, setContractType] = useState("HOURLY");
   const [selectedClient, setSelectedClient] = useState<any>(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   // Load clients
   useEffect(() => {
@@ -34,22 +38,22 @@ export default function NewInvoicePage() {
     e.preventDefault();
     setLoading(true);
     const formData = new FormData(e.currentTarget);
-    
+
     const clientId = selectedClient?.id as string;
     const contractType = formData.get('contractType') as string;
     const status = formData.get('status') as string;
     const currency = formData.get('currency') as string;
-    
+
     // Custom Dates
     const startDateStr = formData.get('startDate') as string;
     const endDateStr = formData.get('endDate') as string;
     const startDate = startDateStr ? new Date(startDateStr) : null;
     const endDate = endDateStr ? new Date(endDateStr) : null;
-    
+
     const hoursWorked = formData.get('hoursWorked') ? parseFloat(formData.get('hoursWorked') as string) : 0;
     const hourlyRate = formData.get('hourlyRate') ? parseFloat(formData.get('hourlyRate') as string) : 0;
     const fixedAmount = formData.get('fixedAmount') ? parseFloat(formData.get('fixedAmount') as string) : 0;
-    
+
     let totalAmount = 0;
     if (contractType === 'HOURLY') {
       totalAmount = hoursWorked * hourlyRate;
@@ -60,8 +64,8 @@ export default function NewInvoicePage() {
     try {
       const invoice = await createInvoice({
         clientId,
-        contractType,
-        status,
+        contractType: contractType as ContractType,
+        status: status as InvoiceStatus,
         currency,
         startDate,
         endDate,
@@ -71,8 +75,12 @@ export default function NewInvoicePage() {
         totalAmount,
       });
       router.push(`/invoices/${invoice.id}`);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      if (err.message && err.message.includes("FREE_LIMIT_REACHED")) {
+        setShowUpgradeModal(true);
+      } else {
+        console.error(err);
+      }
     } finally {
       setLoading(false);
     }
@@ -81,7 +89,7 @@ export default function NewInvoicePage() {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <h1 className="text-3xl font-bold tracking-tight">Create Invoice</h1>
-      
+
       <Card>
         <CardHeader>
           <CardTitle>Invoice Details</CardTitle>
@@ -133,21 +141,21 @@ export default function NewInvoicePage() {
                 </Select>
               </div>
             </div>
-            
+
             <div className="grid grid-cols-2 gap-4">
-               <div className="grid gap-2">
-                 <Label htmlFor="startDate">Start Date</Label>
-                 <Input id="startDate" name="startDate" type="date" />
-               </div>
-               <div className="grid gap-2">
-                 <Label htmlFor="endDate">End Date</Label>
-                 <Input id="endDate" name="endDate" type="date" />
-               </div>
+              <div className="grid gap-2">
+                <Label htmlFor="startDate">Start Date</Label>
+                <Input id="startDate" name="startDate" type="date" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="endDate">End Date</Label>
+                <Input id="endDate" name="endDate" type="date" />
+              </div>
             </div>
-            
+
             <div className="grid gap-2">
               <Label htmlFor="currency">Currency Code</Label>
-              <Input id="currency" name="currency" defaultValue={selectedClient?.currency || 'USD'} placeholder="USD" />
+              <CurrencySelect name="currency" defaultValue="USD" />
             </div>
 
             {contractType === 'HOURLY' ? (
@@ -164,14 +172,14 @@ export default function NewInvoicePage() {
             ) : (
               <div className="bg-slate-50 p-4 border rounded-md grid gap-2">
                 <Label htmlFor="fixedAmount">Contract Amount *</Label>
-                <Input 
-                  id="fixedAmount" 
-                  name="fixedAmount" 
-                  type="number" 
-                  step="0.01" 
-                  defaultValue={selectedClient?.defaultAmount || ''} 
-                  required 
-                  placeholder="2000.00" 
+                <Input
+                  id="fixedAmount"
+                  name="fixedAmount"
+                  type="number"
+                  step="0.01"
+                  defaultValue={selectedClient?.defaultAmount || ''}
+                  required
+                  placeholder="2000.00"
                 />
               </div>
             )}
@@ -182,6 +190,11 @@ export default function NewInvoicePage() {
           </form>
         </CardContent>
       </Card>
+
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+      />
     </div>
   );
 }

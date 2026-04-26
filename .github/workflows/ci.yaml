@@ -73,6 +73,7 @@ jobs:
             # Install deps & build
             npm install
             npm run build
+            npm run migrate:generate
 
             # Restart app
             pm2 delete invoice || true

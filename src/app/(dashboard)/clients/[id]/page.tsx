@@ -10,6 +10,7 @@ import { useState, useEffect } from "react";
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Skeleton } from "@/components/ui/skeleton";
+import { CurrencySelect } from "@/components/ui/currency-select";
 
 export default function EditClientPage() {
   const router = useRouter();
@@ -110,10 +111,10 @@ export default function EditClientPage() {
                 <Input id="mobile" name="mobile" defaultValue={client.mobile || ''} placeholder="+1 234 567 890" />
               </div>
             </div>
-              <div className="grid gap-2">
-                <Label htmlFor="currency">Currency Code</Label>
-                <Input id="currency" name="currency" defaultValue={client.currency || 'USD'} placeholder="USD" />
-              </div>
+            <div className="grid gap-2">
+              <Label htmlFor="currency">Currency Code</Label>
+              <CurrencySelect name="currency" defaultValue={client.currency || 'USD'} />
+            </div>
             
             <div className="grid gap-2">
               <Label htmlFor="defaultAmount">Default Contract Amount ($ / Monthly)</Label>

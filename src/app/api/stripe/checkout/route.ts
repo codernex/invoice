@@ -13,7 +13,10 @@ export async function POST() {
     if (!user) return new NextResponse("User not found", { status: 404 });
 
     let stripeCustomerId = user.stripeCustomerId;
-
+    
+    if (!stripe) {
+      return new NextResponse("Stripe is not configured on this server", { status: 500 });
+    }
     if (!stripeCustomerId) {
       const customer = await stripe.customers.create({
         email: user.email,

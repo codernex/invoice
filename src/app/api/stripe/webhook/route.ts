@@ -10,6 +10,10 @@ export async function POST(req: Request) {
   const signature = headersList.get("Stripe-Signature") as string;
 
   let event: Stripe.Event;
+  
+  if (!stripe) {
+    return new NextResponse("Stripe is not configured on this server", { status: 500 });
+  }
 
   try {
     event = stripe.webhooks.constructEvent(

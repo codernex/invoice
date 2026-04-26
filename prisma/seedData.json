@@ -1,0 +1,90 @@
+{
+  "users": [
+    {
+      "id": "test-user-id",
+      "email": "test@example.com",
+      "name": "Test User",
+      "createdAt": "2026-03-27T09:27:23.574Z",
+      "updatedAt": "2026-03-27T09:27:23.574Z"
+    }
+  ],
+  "globalProfiles": [
+    {
+      "id": "cmn8p7zbp0000i7p0maw8y0nu",
+      "userId": "test-user-id",
+      "name": "Borhan Uddin",
+      "role": "Full Stack Engineer",
+      "contact": "+880 1888 527 959",
+      "github": "https://github.com/codernex",
+      "linkedin": null,
+      "website": "https://codernex.dev",
+      "logo": null,
+      "address": "Subalkati, Dhakuria-7400, Manirampur, Jashore",
+      "email": "borhan.uddin@nvoye.com",
+      "createdAt": "2026-03-27T09:28:16.021Z",
+      "updatedAt": "2026-04-04T05:59:14.110Z"
+    }
+  ],
+  "clients": [
+    {
+      "id": "cmn8pedyr0001i7p00y42nvf1",
+      "userId": "test-user-id",
+      "name": "Nvoye",
+      "companyName": "Nvoye",
+      "contactPerson": "Piper Helmrath",
+      "contactPosition": "Chief Operating Officer",
+      "currency": "EUR",
+      "defaultAmount": 400,
+      "address": "Tienhovenselaan 3 2574 SV Den Haag",
+      "mobile": "+31 6 8753 1501",
+      "email": "piper@nvoye.com",
+      "logo": null,
+      "fromName": "",
+      "fromRole": "",
+      "fromContact": null,
+      "fromGithub": null,
+      "fromLinkedin": null,
+      "fromWebsite": null,
+      "fromAddress": null,
+      "fromEmail": null,
+      "createdAt": "2026-03-27T09:33:14.930Z",
+      "updatedAt": "2026-04-04T05:56:46.373Z"
+    }
+  ],
+  "invoices": [
+    {
+      "id": "cmnjwwesi0000m3p0v6ui5y3j",
+      "userId": "test-user-id",
+      "clientId": "cmn8pedyr0001i7p00y42nvf1",
+      "status": "PENDING",
+      "contractType": "FIXED_BIWEEKLY",
+      "currency": "EUR",
+      "hoursWorked": null,
+      "hourlyRate": null,
+      "fixedAmount": 150,
+      "startDate": "2026-04-01T00:00:00.000Z",
+      "endDate": "2026-04-15T00:00:00.000Z",
+      "totalAmount": 150,
+      "pdfUrl": null,
+      "createdAt": "2026-04-04T05:48:41.058Z",
+      "updatedAt": "2026-04-04T05:48:41.058Z"
+    },
+    {
+      "id": "cmn8q1ae40000i7p0j4jhf5du",
+      "userId": "test-user-id",
+      "clientId": "cmn8pedyr0001i7p00y42nvf1",
+      "status": "PAID",
+      "contractType": "FIXED_BIWEEKLY",
+      "currency": "EUR",
+      "hoursWorked": null,
+      "hourlyRate": null,
+      "fixedAmount": 200,
+      "startDate": "2026-03-30T00:00:00.000Z",
+      "endDate": "2026-04-10T00:00:00.000Z",
+      "totalAmount": 200,
+      "pdfUrl": null,
+      "createdAt": "2026-03-27T09:51:03.388Z",
+      "updatedAt": "2026-04-04T05:50:09.016Z"
+    }
+  ]
+}

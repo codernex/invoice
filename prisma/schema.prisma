@@ -1,0 +1,115 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             String          @id @default(cuid())
+  email          String          @unique
+  name           String?
+  globalProfile  GlobalProfile?
+  clients        Client[]
+  invoices       Invoice[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model GlobalProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  role      String?
+  contact   String?
+  github    String?
+  linkedin  String?
+  website   String?
+  logo      String?
+  address   String?
+  email     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Client {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  companyName    String?
+  contactPerson  String?
+  contactPosition String?
+  currency       String   @default("USD")
+  defaultAmount  Float?
+
+  address        String?
+  mobile         String?
+  email          String?
+  logo           String?
+
+  // Specific "From" details for this client, overriding GlobalProfile
+  fromName       String?
+  fromRole       String?
+  fromContact    String?
+  fromGithub     String?
+  fromLinkedin   String?
+  fromWebsite    String?
+  fromAddress    String?
+  fromEmail      String?
+  
+  invoices       Invoice[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+enum ContractType {
+  HOURLY
+  FIXED_WEEKLY
+  FIXED_BIWEEKLY
+  FIXED_MONTHLY
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  PAID
+  OVERDUE
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId       String
+  client         Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  
+  status         InvoiceStatus @default(DRAFT)
+  contractType   ContractType
+  currency       String        @default("USD")
+  
+  // For Hourly
+  hoursWorked    Float?
+  hourlyRate     Float?
+  
+  // For Fixed
+  fixedAmount    Float?
+
+  // Custom Dates
+  startDate      DateTime?
+  endDate        DateTime?
+  
+  // Calculation: Auto-calculate totals
+  totalAmount    Float
+  
+  pdfUrl         String? // In case we want to store it
+  
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}

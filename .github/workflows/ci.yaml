@@ -1,0 +1,80 @@
+name: Deploy Next.js Frontend to EC2
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout repository
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Setup Node (CI only, EC2 has its own)
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # 3. Copy project to EC2 (exclude node_modules & .git)
+      - name: Copy project to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_KEY }}
+          port: 22
+          source: "."
+          target: "/home/${{ secrets.EC2_USER }}/apps/web"
+          rm: true
+          exclude: |
+            node_modules
+            .git
+            .github
+
+      # 4. Build & restart app on EC2
+      - name: Build and restart frontend on EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_KEY }}
+          port: 22
+          script: |
+            set -e
+
+            cd ~/apps/web
+
+            # Load NVM
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+
+            # Ensure node/npm
+            node -v
+            npm -v
+
+            # Ensure PM2 exists
+            if ! command -v pm2 &> /dev/null; then
+              npm install -g pm2
+            fi
+
+            # Create env file
+            cat > .env.production <<EOF
+            BETTER_AUTH_SECRET=${{ secrets.BETTER_AUTH_SECRET }}
+            BETTER_AUTH_URL=${{secrets.BETTER_AUTH_URL}}
+            DATABASE_URL=${{secrets.DATABASE_URL}}
+            PORT=${{secrets.PORT}}
+            EOF
+
+            # Install deps & build
+            npm install
+            npm run build
+
+            # Restart app
+            pm2 delete invoice || true
+            pm2 start npm --name "invoice" -- start -- -p 3001
+            pm2 save

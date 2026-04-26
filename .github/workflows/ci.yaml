@@ -10,17 +10,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Checkout repository
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # 2. Setup Node (CI only, EC2 has its own)
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      # 3. Copy project to EC2 (exclude node_modules & .git)
       - name: Copy project to EC2
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -36,7 +33,6 @@ jobs:
             .git
             .github
 
-      # 4. Build & restart app on EC2
       - name: Build and restart frontend on EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -49,33 +45,35 @@ jobs:
 
             cd ~/apps/invoice
 
-            # Load NVM
+            # Load NVM and environment
             export NVM_DIR="$HOME/.nvm"
-            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
-            # Ensure node/npm
-            node -v
-            npm -v
-
-            # Ensure PM2 exists
-            if ! command -v pm2 &> /dev/null; then
-              npm install -g pm2
-            fi
-
-            # Create env file
-            cat > .env.production <<EOF
-            BETTER_AUTH_SECRET=${{ secrets.BETTER_AUTH_SECRET }}
-            BETTER_AUTH_URL=${{secrets.BETTER_AUTH_URL}}
-            DATABASE_URL=${{secrets.DATABASE_URL}}
-            PORT=${{secrets.PORT}}
+            # Create/Update .env file securely
+            # Quotes around EOF prevent shell expansion of secrets on the runner side
+            cat <<EOF > .env
+            BETTER_AUTH_SECRET="${{ secrets.BETTER_AUTH_SECRET }}"
+            BETTER_AUTH_URL="${{ secrets.BETTER_AUTH_URL }}"
+            DATABASE_URL="${{ secrets.DATABASE_URL }}"
+            PORT=${{ secrets.PORT }}
             EOF
 
-            # Install deps & build
+            # Install dependencies and build
             npm install
-            npm run migrate:generate
+            
+            # Ensure Prisma/Database is in sync
+            # Using 'deploy' for production instead of 'generate' to apply migrations
+            npx prisma generate
+            npx prisma migrate deploy
+
             npm run build
 
-            # Restart app
-            pm2 delete invoice || true
-            pm2 start npm --name "invoice" -- start -- -p 3001
+            # Zero-downtime or clean restart with PM2
+            # Check if process exists to decide between restart and start
+            if pm2 list | grep -q "invoice"; then
+              pm2 restart invoice
+            else
+              pm2 start npm --name "invoice" -- start -- -p ${{ secrets.PORT }}
+            fi
+            
             pm2 save

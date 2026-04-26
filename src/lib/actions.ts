@@ -3,8 +3,13 @@
 import { revalidatePath } from "next/cache";
 import prisma from "./prisma";
 import { Prisma, InvoiceStatus } from "@/generated/prisma";
+import { requireAuth } from "./session";
+import { checkApiLimit } from "./subscription";
 
-const MOCK_USER_ID = "test-user-id"; // Use a mock ID since auth is not implemented
+async function getCurrentUserId() {
+  const session = await requireAuth();
+  return session.user.id;
+}
 
 export async function createClient(data: {
   name: string;
@@ -22,20 +27,17 @@ export async function createClient(data: {
   fromAddress?: string;
   fromEmail?: string;
 }) {
-  const user = await prisma.user.upsert({
-    where: { id: MOCK_USER_ID },
-    update: {},
-    create: {
-      id: MOCK_USER_ID,
-      email: "test@example.com",
-      name: "Test User",
-    },
-  });
+  const userId = await getCurrentUserId();
+
+  const canCreate = await checkApiLimit(userId, 'client');
+  if (!canCreate) {
+    throw new Error("FREE_LIMIT_REACHED");
+  }
 
   const client = await prisma.client.create({
     data: {
       ...data,
-      userId: user.id,
+      userId,
     },
   });
 
@@ -44,15 +46,17 @@ export async function createClient(data: {
 }
 
 export async function getClients() {
+  const userId = await getCurrentUserId();
   return prisma.client.findMany({
-    where: { userId: MOCK_USER_ID },
+    where: { userId },
     orderBy: { createdAt: "desc" },
   });
 }
 
 export async function getClient(id: string) {
-  return prisma.client.findUnique({
-    where: { id },
+  const userId = await getCurrentUserId();
+  return prisma.client.findFirst({
+    where: { id, userId },
   });
 }
 
@@ -75,27 +79,26 @@ export async function updateClient(
     fromEmail?: string;
   }
 ) {
-  const updated = await prisma.client.update({
-    where: { id },
-    data,
+  const userId = await getCurrentUserId();
+  const updated = await prisma.$transaction(async (tx) => {
+    const existing = await tx.client.findFirst({ where: { id, userId } });
+    if (!existing) throw new Error("Client not found");
+
+    return await tx.client.update({
+      where: { id },
+      data,
+    });
   });
   revalidatePath("/clients");
   revalidatePath(`/clients/${id}`);
   return updated;
 }
+
 export async function getGlobalProfile() {
-  const user = await prisma.user.upsert({
-    where: { id: MOCK_USER_ID },
-    update: {},
-    create: {
-      id: MOCK_USER_ID,
-      email: "test@example.com",
-      name: "Test User",
-    },
-  });
+  const userId = await getCurrentUserId();
 
   const profile = await prisma.globalProfile.findUnique({
-    where: { userId: user.id },
+    where: { userId },
   });
   return profile;
 }
@@ -109,22 +112,14 @@ export async function upsertGlobalProfile(data: {
   address?: string;
   email?: string;
 }) {
-  const user = await prisma.user.upsert({
-    where: { id: MOCK_USER_ID },
-    update: {},
-    create: {
-      id: MOCK_USER_ID,
-      email: "test@example.com",
-      name: "Test User",
-    },
-  });
+  const userId = await getCurrentUserId();
 
   const profile = await prisma.globalProfile.upsert({
-    where: { userId: user.id },
+    where: { userId },
     update: data,
     create: {
       ...data,
-      userId: user.id,
+      userId,
     },
   });
 
@@ -133,20 +128,27 @@ export async function upsertGlobalProfile(data: {
 }
 
 export async function createInvoice(data: Omit<Prisma.InvoiceUncheckedCreateInput, 'id' | 'userId' | 'createdAt' | 'updatedAt'>) {
+  const userId = await getCurrentUserId();
+
+  const canCreate = await checkApiLimit(userId, 'invoice');
+  if (!canCreate) {
+    throw new Error("FREE_LIMIT_REACHED");
+  }
+
   const { clientId, ...rest } = data;
 
-  const user = await prisma.user.upsert({
-    where: { id: MOCK_USER_ID },
-    update: {},
-    create: { id: MOCK_USER_ID, email: "test@example.com", name: "Test User" },
-  });
+  const invoice = await prisma.$transaction(async (tx) => {
+    // Verify client belongs to user
+    const client = await tx.client.findFirst({ where: { id: clientId, userId } });
+    if (!client) throw new Error("Client not found");
 
-  const invoice = await prisma.invoice.create({
-    data: {
-      ...rest,
-      clientId,
-      userId: user.id,
-    },
+    return await tx.invoice.create({
+      data: {
+        ...rest,
+        clientId,
+        userId,
+      },
+    });
   });
 
   revalidatePath("/invoices");
@@ -155,24 +157,32 @@ export async function createInvoice(data: Omit<Prisma.InvoiceUncheckedCreateInpu
 }
 
 export async function getInvoices() {
+  const userId = await getCurrentUserId();
   return prisma.invoice.findMany({
-    where: { userId: MOCK_USER_ID },
+    where: { userId },
     include: { client: true },
     orderBy: { createdAt: "desc" },
   });
 }
 
 export async function getInvoice(id: string) {
-  return prisma.invoice.findUnique({
-    where: { id },
+  const userId = await getCurrentUserId();
+  return prisma.invoice.findFirst({
+    where: { id, userId },
     include: { client: true, user: { include: { globalProfile: true } } },
   });
 }
 
 export async function updateInvoiceStatus(id: string, status: InvoiceStatus) {
-  const updated = await prisma.invoice.update({
-    where: { id },
-    data: { status },
+  const userId = await getCurrentUserId();
+  const updated = await prisma.$transaction(async (tx) => {
+    const existing = await tx.invoice.findFirst({ where: { id, userId } });
+    if (!existing) throw new Error("Invoice not found");
+
+    return await tx.invoice.update({
+      where: { id },
+      data: { status },
+    });
   });
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/invoices");
@@ -183,8 +193,9 @@ export async function updateInvoiceStatus(id: string, status: InvoiceStatus) {
 import { sendInvoiceEmail as sendEmailHelper } from "./email";
 
 export async function sendInvoiceEmail(id: string, pdfDataUri: string) {
-  const invoice = await prisma.invoice.findUnique({
-    where: { id },
+  const userId = await getCurrentUserId();
+  const invoice = await prisma.invoice.findFirst({
+    where: { id, userId },
     include: { client: true },
   });
   if (!invoice || !invoice.client.email) {
@@ -196,8 +207,14 @@ export async function sendInvoiceEmail(id: string, pdfDataUri: string) {
 }
 
 export async function deleteInvoice(id: string) {
-  await prisma.invoice.delete({
-    where: { id },
+  const userId = await getCurrentUserId();
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.invoice.findFirst({ where: { id, userId } });
+    if (!existing) throw new Error("Invoice not found");
+
+    await tx.invoice.delete({
+      where: { id },
+    });
   });
   revalidatePath("/invoices");
   revalidatePath("/");

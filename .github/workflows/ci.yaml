@@ -29,7 +29,7 @@ jobs:
           key: ${{ secrets.EC2_KEY }}
           port: 22
           source: "."
-          target: "/home/${{ secrets.EC2_USER }}/apps/web"
+          target: "/home/${{ secrets.EC2_USER }}/apps/invoice"
           rm: true
           exclude: |
             node_modules
@@ -47,7 +47,7 @@ jobs:
           script: |
             set -e
 
-            cd ~/apps/web
+            cd ~/apps/invoice
 
             # Load NVM
             export NVM_DIR="$HOME/.nvm"
